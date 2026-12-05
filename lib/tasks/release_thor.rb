@@ -70,7 +70,8 @@ class Release < Thor
     end
   end
 
-  DEFAULT_COMMIT_MESSAGE = "preparing for release [CI SKIP]"
+  # lower case: GitHub Actions skips a push only for the exact, lower-case marker
+  DEFAULT_COMMIT_MESSAGE = "preparing for release [ci skip]"
   desc "commit (NEW_VERSION)", <<-END
       Commit release and version identifier to git with message '#{DEFAULT_COMMIT_MESSAGE}'.
       If no version given, it will use the version stored by release start

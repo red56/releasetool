@@ -136,7 +136,7 @@ RSpec.describe Release, quietly: true do
 
   describe "commit" do
     let(:options) { { after: "default" } }
-    let(:default_commit_message_escaped) { 'preparing\ for\ release\ \[CI\ SKIP\]' }
+    let(:default_commit_message_escaped) { 'preparing\ for\ release\ \[ci\ skip\]' }
     subject { Release.new([], options, {}) }
 
     let!(:commit_expectations) {
