@@ -10,12 +10,18 @@ require "shellwords"
 class Release < Thor
   include Releasetool::Util
 
-  desc "init", <<-END
-    generate optional config directory and optional hooks file
+  desc "init (VERSION)", <<-END
+    Generate the optional hooks file, or start the first release if given a version.
   END
 
-  def init
-    config.generate
+  def init(version = nil)
+    return config.generate unless version
+
+    tags = `git tag --merged HEAD`
+    raise Thor::Error, "Commit your changes before starting the first release." unless $CHILD_STATUS.success?
+    raise Thor::Error, "Already tagged. Use release start instead." unless tags.empty?
+
+    start_release(version, nil)
   end
 
   # ========================
@@ -61,13 +67,7 @@ class Release < Thor
   END
 
   def start(specified_version = nil)
-    raise Thor::Error, "Can't start when already started on a version. release abort or release finish" if File.exist?(RELEASE_MARKER_FILE)
-
-    version = specified_version ? Releasetool::Version.new(specified_version) : next_version
-    config.around_hooks(:start, version) do
-      File.write(RELEASE_MARKER_FILE, version)
-      Releasetool::Release.new(version, previous: previous_version).prepare(edit: options[:edit])
-    end
+    start_release(specified_version, previous_version)
   end
 
   # lower case: GitHub Actions skips a push only for the exact, lower-case marker
@@ -102,7 +102,7 @@ class Release < Thor
 
   def tag(version = nil)
     version ||= stored_version
-    last_useful_commit = guarded_capture("git log head^^..head^  --pretty=format:%s").strip.split("\n").first.strip
+    last_useful_commit = guarded_capture("git log -1 HEAD^ --pretty=format:%s").strip
     guarded_system("git tag -a #{version} -e -m #{last_useful_commit.shellescape}")
   end
 
@@ -136,17 +136,30 @@ class Release < Thor
 
   protected
 
-  def next_version
+  def start_release(specified_version, previous)
+    raise Thor::Error, "Can't start when already started on a version. release abort or release finish" if File.exist?(RELEASE_MARKER_FILE)
+
+    version = specified_version ? Releasetool::Version.new(specified_version) : next_version(previous)
+    config.around_hooks(:start, version) do
+      File.write(RELEASE_MARKER_FILE, version)
+      Releasetool::Release.new(version, previous: previous).prepare(edit: options[:edit])
+    end
+  end
+
+  def next_version(previous)
     if options[:major]
-      previous_version.next_major
+      previous.next_major
     elsif options[:minor]
-      previous_version.next_minor
+      previous.next_minor
     else
-      previous_version.next_patch
+      previous.next_patch
     end
   end
 
   def previous_version
-    Releasetool::Version.new(options[:since] || `git describe --abbrev=0 --tags`.strip)
+    tag = options[:since] || `git describe --abbrev=0 --tags 2>/dev/null`.strip
+    raise Thor::Error, "No previous tag found. Use release init VERSION for the first release." if tag.empty?
+
+    Releasetool::Version.new(tag)
   end
 end

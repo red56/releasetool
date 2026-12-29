@@ -28,6 +28,16 @@ Or install it yourself as:
 
 ```release list```
 
+### First release
+
+If you have commits but no tags yet, run `release init 1.0.0` with your
+chosen version. This starts the release and includes the entire history
+up to HEAD in the notes. Set the version in your version file yourself,
+as there is no previous version to replace. Review the notes, then run
+`release commit`, `release tag` and `release push` as usual.
+
+Without a version, `release init` still generates the optional hooks file.
+
 ### Start the release -- generate release notes and update version file
 
 ```release start```
@@ -42,7 +52,7 @@ Or you can specify the new verison.
 
 ```release start NEW_VERSION```
 
-All of these will use the most recent tag as the previous version. If you don't have a most recent tag, or you want to start from something else use:
+All of these will use the most recent tag as the previous version. To use an earlier tag instead, specify it with `-s`:
 
 ```release start -s PREVIOUS_VERSION NEW_VERSION```
 

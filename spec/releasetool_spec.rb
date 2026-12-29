@@ -205,6 +205,39 @@ RSpec.describe Release, quietly: true do
   end
 
   describe "init" do
+    context "with a version" do
+      it "directs users with existing tags to release start" do
+        expect { subject.init("1.0.0") }.to raise_error(Thor::Error, /release start/)
+        expect(File).not_to exist(".RELEASE_NEW_VERSION")
+      end
+
+      context "before the first tag" do
+        before { system("git tag -d v0.0.1", out: File::NULL, exception: true) }
+
+        it "prepares notes from the first commit without replacing an unknown version" do
+          version_file = Releasetool::Util.version_file
+          expect { Release.start(%w[init 1.0.0]) }.not_to change { File.read(version_file) }
+
+          expect(File.read(".RELEASE_NEW_VERSION")).to eq("v1.0.0")
+          notes = File.read("release_notes/v1.0.0.md")
+          expect(notes).to include("v1.0.0 Release Notes", "Changes since the beginning",
+                                   "- my first commit in example repo", "- getting ready for third release...")
+          expect(`git tag`).to be_empty
+        end
+
+        it "preserves a release already in progress" do
+          File.write(".RELEASE_NEW_VERSION", "v0.1.0")
+          expect { subject.init("1.0.0") }.to raise_error(Thor::Error, /already started/)
+          expect(File.read(".RELEASE_NEW_VERSION")).to eq("v0.1.0")
+        end
+
+        it "explains how to start without leaving an invalid release in progress" do
+          expect { subject.start("1.0.0") }.to raise_error(Thor::Error, /release init/)
+          expect(File).not_to exist(".RELEASE_NEW_VERSION")
+        end
+      end
+    end
+
     it "should generate " do
       expect(Dir.exist?("#{tmpdir}/config/releasetool")).to be_falsey
       expect(File.exist?("#{tmpdir}/config/releasetool/hooks.rb")).to be_falsey
@@ -233,14 +266,20 @@ RSpec.describe Release, quietly: true do
   end
 
   describe "tag" do
+    it "uses the initial commit when the release commit is the second commit" do
+      system("git checkout -q HEAD~2", exception: true)
+      expect(subject).to receive(:guarded_system).with("git tag -a v1.0.0 -e -m #{'my first commit in example repo'.shellescape}")
+      subject.tag("v1.0.0")
+    end
+
     let(:last_message) { "some message" }
     it "calls out" do
-      allow(subject).to receive(:guarded_capture).with("git log head^^..head^  --pretty=format:%s").and_return "some-message"
+      allow(subject).to receive(:guarded_capture).with("git log -1 HEAD^ --pretty=format:%s").and_return "some-message"
       expect(subject).to receive(:guarded_system).with("git tag -a v1.2.3 -e -m some-message")
       expect(subject.tag("v1.2.3"))
     end
     it "escapes" do
-      allow(subject).to receive(:guarded_capture).with("git log head^^..head^  --pretty=format:%s").and_return 'Something new in sandwiches "aha" (#123)'
+      allow(subject).to receive(:guarded_capture).with("git log -1 HEAD^ --pretty=format:%s").and_return 'Something new in sandwiches "aha" (#123)'
       expect(subject).to receive(:guarded_system).with('git tag -a v1.2.3 -e -m Something\ new\ in\ sandwiches\ \"aha\"\ \(\#123\)')
       expect(subject.tag("v1.2.3"))
     end
