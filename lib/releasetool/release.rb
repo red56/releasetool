@@ -18,7 +18,8 @@ module Releasetool
 
     def prepare(edit: false)
       puts headers
-      commits = `git log #{@previous}..HEAD --pretty=format:"- %B"`
+      range = @previous ? "#{@previous}..HEAD" : "HEAD"
+      commits = `git log #{range} --pretty=format:"- %B"`
       notes = commits.gsub("\n\n", "\n")
       notes_file = "#{DIR}/#{@version}.md"
       if File.exist?(notes_file)
@@ -38,7 +39,7 @@ module Releasetool
         puts "written to #{notes_file}"
         system("open #{notes_file}") if edit
       end
-      return unless File.exist?(Releasetool::Util.version_file)
+      return unless @previous && File.exist?(Releasetool::Util.version_file)
 
       from_version = @previous.to_s_without_v
       to_version = @version.to_s_without_v
@@ -53,7 +54,7 @@ module Releasetool
     end
 
     def headers
-      @headers ||= template.gsub("$VERSION", @version.to_s).gsub("$PREVIOUS", @previous.to_s)
+      @headers ||= template.gsub("$VERSION", @version.to_s).gsub("$PREVIOUS", @previous ? @previous.to_s : "the beginning")
     end
 
     def template
